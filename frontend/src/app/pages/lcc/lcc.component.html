@@ -1,0 +1,678 @@
+<div class="lcc-page">
+
+  <!-- Page Header -->
+  <header class="lcc-header">
+    <div class="header-text">
+      <h1>LCC Management</h1>
+      <p>Manage and track products transferred from warehouse to LCC inventory.</p>
+    </div>
+  </header>
+
+  <!-- LCC Register -->
+  <section class="lcc-register">
+
+    <!-- Stock Summary -->
+    <div class="stock-summary">
+        <div class="summary-card">
+        <span class="summary-label">Total Pieces in LCC</span>
+        <h2>{{ totalPieces }}</h2>
+      </div>
+
+      <div class="summary-card">
+        <span class="summary-label">Total LCC Items</span>
+        <h2>{{ totalItems }}</h2>
+      </div>
+
+      
+    </div>
+
+    <!-- Search Toolbar & View Toggle -->
+    <div class="lcc-toolbar">
+      <input
+        type="search"
+        class="lcc-search"
+        placeholder="Search by Product, ID, Switched By, or location..."
+        [(ngModel)]="searchText"
+        aria-label="Search LCC items"
+      />
+
+      <div class="view-toggle" role="group" aria-label="View mode">
+        <button
+          type="button"
+          class="view-toggle-btn"
+          [class.active]="viewMode === 'box'"
+          (click)="viewMode = 'box'"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+          Box View
+        </button>
+        <button
+          type="button"
+          class="view-toggle-btn"
+          [class.active]="viewMode === 'table'"
+          (click)="viewMode = 'table'"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"></path>
+            <path d="M3 12h18"></path>
+            <path d="M3 18h18"></path>
+          </svg>
+          Table View
+        </button>
+      </div>
+    </div>
+
+    <ng-container *ngIf="filteredItems.length > 0; else emptyLcc">
+      <!-- Transferred Products Box View -->
+      <div class="products-grid" *ngIf="viewMode === 'box'">
+      <article
+        class="product-card"
+        *ngFor="let item of filteredItems; trackBy: trackByTransferId"
+      >
+        <!-- Product Details -->
+        <div class="product-details">
+
+          <span class="product-id-badge" *ngIf="item.productId">
+            {{ item.productId }}
+          </span>
+
+          <h3>{{ item.name }}</h3>
+
+          <p *ngIf="item.productId">
+            <strong>Product ID:</strong>
+            <span>{{ item.productId }}</span>
+          </p>
+
+          <p>
+            <strong>LCC Stock:</strong>
+            <span class="stock-value-highlight" [class.stock-danger]="item.quantity < 20">{{ item.quantity }} PCS</span>
+          </p>
+
+          <div class="product-low-stock-alert" *ngIf="item.quantity < 20">
+            <span class="alert-pulse-dot"></span>
+            About to update the product
+          </div>
+
+          <p>
+            <strong>Transfer Date:</strong>
+            <span>{{ item.date | date:'dd-MM-yyyy' }}</span>
+          </p>
+
+          <p>
+            <strong>Switched By:</strong>
+            <span>{{ item.switchedBy }}</span>
+          </p>
+
+          <p>
+            <strong>Warehouse Location:</strong>
+            <span>{{ item.location || 'Not assigned' }}</span>
+          </p>
+
+        </div>
+
+        <!-- Card Actions -->
+        <div class="product-actions" *ngIf="canEditLcc || canDeleteLcc">
+          <button
+            *ngIf="canEditLcc"
+            type="button"
+            class="edit-lcc-btn"
+            (click)="openEditModal(item)"
+          >
+            Edit
+          </button>
+          <button
+            *ngIf="canDeleteLcc"
+            type="button"
+            class="btn-delete-record"
+            (click)="deleteTransfer(item)"
+            title="Delete LCC record"
+            aria-label="Delete LCC record"
+          >
+            🗑
+          </button>
+        </div>
+      </article>
+      </div>
+
+      <!-- LCC Table View -->
+      <div class="table-container" *ngIf="viewMode === 'table'">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Product ID</th>
+              <th>Product Name</th>
+              <th>LCC Stock</th>
+              <th>Transfer Date</th>
+              <th>Switched By</th>
+              <th>Warehouse Location</th>
+              <th *ngIf="canEditLcc || canDeleteLcc">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of filteredItems; trackBy: trackByTransferId">
+              <td>
+                <span class="table-id-badge" *ngIf="item.productId">{{ item.productId }}</span>
+              </td>
+              <td><strong>{{ item.name }}</strong></td>
+              <td>
+                <span class="table-qty" [class.stock-danger]="item.quantity < 20">
+                  {{ item.quantity }} PCS
+                </span>
+                <span class="table-low-tag" *ngIf="item.quantity < 20">Low</span>
+              </td>
+              <td>{{ item.date | date:'dd-MM-yyyy' }}</td>
+              <td>{{ item.switchedBy }}</td>
+              <td>{{ item.location || 'Not assigned' }}</td>
+              <td *ngIf="canEditLcc || canDeleteLcc">
+                <div class="table-action-group">
+                  <button *ngIf="canEditLcc" type="button" class="table-edit-btn" (click)="openEditModal(item)">
+                    Edit
+                  </button>
+                  <button
+                    *ngIf="canDeleteLcc"
+                    type="button"
+                    class="btn-delete-record"
+                    (click)="deleteTransfer(item)"
+                    title="Delete LCC record"
+                    aria-label="Delete LCC record"
+                  >
+                    🗑
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+
+    <!-- Empty State -->
+    <ng-template #emptyLcc>
+      <div class="empty-state">
+        <div class="empty-icon">&#128230;</div>
+        <h3>
+          {{ searchText ? 'No matching LCC items found' : 'No LCC items transferred yet' }}
+        </h3>
+        <p>
+          {{
+            searchText
+              ? 'Try searching by another product name, ID, or switched by.'
+              : 'Transfer products from the warehouse using "Switch to LCC" on the Products page.'
+          }}
+        </p>
+        <button
+          type="button"
+          class="empty-action-btn"
+          *ngIf="!searchText"
+          (click)="goBackToProducts()"
+        >
+          Go to Products
+        </button>
+      </div>
+    </ng-template>
+
+    <!-- Move to Distribution (Floating Button) -->
+    <div class="switch-distribution-container" *ngIf="canMoveToDistribution">
+      <button
+        type="button"
+        class="switch-distribution-btn"
+        (click)="openDistributionTransferModal()"
+      >
+        <span class="btn-icon">⇄</span>
+        <span>Move to Distribution</span>
+        <span class="btn-arrow">&rarr;</span>
+      </button>
+    </div>
+
+  </section>
+
+  <!-- Switch Stock to Distribution Modal -->
+  <div
+    class="modal-overlay transfer-overlay"
+    *ngIf="showDistributionTransferModal"
+    (click)="closeDistributionTransferModal()"
+  >
+    <section
+      class="transfer-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="distTransferTitle"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Modal Header -->
+      <div class="transfer-header">
+        <div>
+          <h2 id="distTransferTitle">Switch Stock to Distribution</h2>
+          <p>Transfer products from LCC inventory and assign volunteer details.</p>
+        </div>
+
+        <button
+          type="button"
+          class="modal-close-btn"
+          aria-label="Close transfer form"
+          (click)="closeDistributionTransferModal()"
+        >
+          &times;
+        </button>
+      </div>
+
+      <!-- Transfer Form -->
+      <form
+        class="transfer-form"
+        #distTransferNgForm="ngForm"
+        (ngSubmit)="confirmDistributionTransfer()"
+      >
+        <div class="form-error-banner" *ngIf="distFormError">
+          {{ distFormError }}
+        </div>
+
+        <div class="form-row-2">
+          <!-- Product ID Dropdown -->
+          <div class="form-field">
+            <label for="distTransferProductId">
+              Product ID <span>*</span>
+            </label>
+
+            <select
+              id="distTransferProductId"
+              name="distTransferProductId"
+              [(ngModel)]="distTransferForm.selectedItemId"
+              (ngModelChange)="onDistProductSelect()"
+              required
+            >
+              <option value="" disabled>Select Product ID</option>
+              <option
+                *ngFor="let item of availableLccItems"
+                [value]="item.id"
+              >
+                {{ (item.productId || 'N/A') + " - " + item.name }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Product Name Dropdown -->
+          <div class="form-field">
+            <label for="distTransferProduct">
+              Product Name <span>*</span>
+            </label>
+
+            <select
+              id="distTransferProduct"
+              name="distTransferProduct"
+              [(ngModel)]="distTransferForm.selectedItemId"
+              (ngModelChange)="onDistProductSelect()"
+              required
+            >
+              <option value="" disabled>Select Product Name</option>
+              <option
+                *ngFor="let item of availableLccItems"
+                [value]="item.id"
+              >
+                {{ item.name + (item.productId ? ' - ' + item.productId : '') }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Available Stock Banner -->
+        <div class="available-stock-banner" *ngIf="selectedDistTransferProduct">
+          <div class="stock-info-item">
+            <span class="stock-info-label">Available LCC Stock</span>
+            <strong class="stock-info-value">{{ remainingDistTransferStock }} PCS</strong>
+          </div>
+          <div class="stock-info-item">
+            <span class="stock-info-label">LCC Source Location</span>
+            <strong class="stock-info-value">{{ selectedDistTransferProduct.location || 'LCC' }}</strong>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <!-- Date -->
+          <div class="form-field">
+            <label for="distTransferDate">Distribution Date <span>*</span></label>
+            <input
+              id="distTransferDate"
+              type="date"
+              name="date"
+              [(ngModel)]="distTransferForm.date"
+              required
+            />
+          </div>
+
+          <!-- Quantity -->
+          <div class="form-field">
+            <label for="distTransferQuantity">Quantity (PCS) <span>*</span></label>
+            <input
+              id="distTransferQuantity"
+              type="number"
+              name="quantity"
+              [(ngModel)]="distTransferForm.quantity"
+              min="1"
+              [max]="selectedDistTransferProduct?.quantity ?? 1"
+              step="1"
+              placeholder="Enter quantity"
+              required
+            />
+            <small class="field-help" *ngIf="selectedDistTransferProduct">
+              Maximum available to transfer: {{ remainingDistTransferStock }} PCS
+            </small>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <!-- Transferred By -->
+          <div class="form-field">
+            <label for="distTransferredBy">Transferred By <span>*</span></label>
+            <input
+              id="distTransferredBy"
+              type="text"
+              name="transferredBy"
+              [(ngModel)]="distTransferForm.transferredBy"
+              placeholder="Staff / LCC incharge name"
+              required
+            />
+          </div>
+
+          <!-- Volunteer Name -->
+          <div class="form-field">
+            <label for="distVolunteerName">Volunteer Name <span>*</span></label>
+            <input
+              id="distVolunteerName"
+              type="text"
+              name="volunteerName"
+              [(ngModel)]="distTransferForm.volunteerName"
+              placeholder="Enter volunteer name"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <!-- Volunteer Contact Number -->
+          <div class="form-field">
+            <label for="distVolunteerContact">Volunteer Contact Number <span>*</span></label>
+            <input
+              id="distVolunteerContact"
+              type="tel"
+              name="volunteerContact"
+              [(ngModel)]="distTransferForm.volunteerContact"
+              placeholder="e.g. 9876543210"
+              required
+            />
+          </div>
+
+          <!-- Distribution Location -->
+          <div class="form-field">
+            <label for="distLocation">Distribution Location</label>
+            <input
+              id="distLocation"
+              type="text"
+              name="location"
+              [(ngModel)]="distTransferForm.location"
+              placeholder="e.g. Vadalur"
+            />
+          </div>
+        </div>
+
+        <!-- Remarks -->
+        <div class="form-field">
+          <label for="distRemarks">Remarks / Notes</label>
+          <input
+            id="distRemarks"
+            type="text"
+            name="remarks"
+            [(ngModel)]="distTransferForm.remarks"
+            placeholder="Optional delivery notes"
+          />
+        </div>
+
+        <!-- Form Actions -->
+        <div class="form-actions">
+          <button
+            type="button"
+            class="cancel-btn"
+            (click)="closeDistributionTransferModal()"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            class="confirm-transfer-btn"
+            [disabled]="distSubmitting || distTransferNgForm.invalid || !selectedDistTransferProduct"
+          >
+            {{ distSubmitting ? 'Saving...' : 'Confirm Distribution' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- Edit LCC Item Modal -->
+  <div
+    class="modal-overlay"
+    *ngIf="showEditModal"
+    (click)="closeEditModal()"
+  >
+    <section
+      class="product-modal edit-lcc-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="editLccTitle"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <h2 id="editLccTitle">Edit LCC Item</h2>
+          <p>Update stock quantity or details for {{ selectedEditItem?.productId }} ({{ selectedEditItem?.name }}).</p>
+        </div>
+        <button
+          type="button"
+          class="modal-close-btn"
+          aria-label="Close edit form"
+          (click)="closeEditModal()"
+        >
+          &times;
+        </button>
+      </div>
+
+      <form class="product-form" (ngSubmit)="confirmSaveEdit()">
+        <div class="form-field">
+          <label>Product</label>
+          <input
+            type="text"
+            [value]="(selectedEditItem?.productId || '') + ' - ' + (selectedEditItem?.name || '')"
+            disabled
+            class="input-disabled"
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="editQuantity">LCC Stock (PCS) <span>*</span></label>
+          <input
+            id="editQuantity"
+            type="number"
+            min="1"
+            name="quantity"
+            [(ngModel)]="editForm.quantity"
+            required
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="editSwitchedBy">Switched / Updated By <span>*</span></label>
+          <input
+            id="editSwitchedBy"
+            type="text"
+            name="switchedBy"
+            [(ngModel)]="editForm.switchedBy"
+            required
+            placeholder="Enter name (e.g., Madhan)"
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="editDate">Transfer Date <span>*</span></label>
+          <input
+            id="editDate"
+            type="date"
+            name="date"
+            [(ngModel)]="editForm.date"
+            required
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="editLocation">Warehouse Location</label>
+          <input
+            id="editLocation"
+            type="text"
+            name="location"
+            [(ngModel)]="editForm.location"
+            placeholder="Enter location"
+          />
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="cancel-btn"
+            (click)="closeEditModal()"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="save-btn"
+          >
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- Custom In-App Dialog / Notification / Confirm Modal -->
+  <div
+    class="modal-overlay app-dialog-overlay"
+    *ngIf="modalDialog.show"
+    (click)="modalDialog.onCancel ? modalDialog.onCancel() : modalDialog.show = false"
+  >
+    <section
+      class="product-modal app-dialog-modal"
+      role="dialog"
+      aria-modal="true"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Dialog Icon -->
+      <div class="dialog-icon-wrapper" [ngClass]="modalDialog.type">
+        <span *ngIf="modalDialog.type === 'success'" class="dialog-icon success">&#10003;</span>
+        <span *ngIf="modalDialog.type === 'warning' || modalDialog.type === 'confirm'" class="dialog-icon warning">&#9888;</span>
+        <span *ngIf="modalDialog.type === 'error'" class="dialog-icon error">&#10005;</span>
+      </div>
+
+      <div class="dialog-content">
+        <h3>{{ modalDialog.title }}</h3>
+        <p class="dialog-message" *ngIf="modalDialog.message">{{ modalDialog.message }}</p>
+
+        <!-- Structured Details Card -->
+        <div class="dialog-details-card" *ngIf="modalDialog.details && modalDialog.details.length > 0">
+          <div class="detail-row" *ngFor="let item of modalDialog.details">
+            <span class="detail-label">{{ item.label }}</span>
+            <strong class="detail-value">{{ item.value }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dialog Action Buttons -->
+      <div class="dialog-actions">
+        <button
+          type="button"
+          class="cancel-btn"
+          *ngIf="modalDialog.cancelText"
+          (click)="modalDialog.onCancel ? modalDialog.onCancel() : modalDialog.show = false"
+        >
+          {{ modalDialog.cancelText }}
+        </button>
+
+
+        
+        <button
+          type="button"
+          class="dialog-confirm-btn"
+          [ngClass]="modalDialog.type"
+          (click)="modalDialog.onConfirm ? modalDialog.onConfirm() : modalDialog.show = false"
+        >
+          {{ modalDialog.confirmText || 'OK' }}
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Delete LCC Confirmation with Required Reason -->
+  <div
+    class="modal-overlay app-dialog-overlay"
+    *ngIf="confirmDeleteTarget"
+    (click)="cancelDeleteTransfer()"
+  >
+    <section
+      class="product-modal app-dialog-modal delete-reason-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="deleteLccTitle"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="dialog-icon-wrapper error">
+        <span class="dialog-icon error">&#10005;</span>
+      </div>
+
+      <div class="dialog-content">
+        <h3 id="deleteLccTitle">Delete LCC Record?</h3>
+        <p class="dialog-message">
+          Are you sure you want to delete
+          <strong>{{ confirmDeleteTarget.productId }} ({{ confirmDeleteTarget.name }})</strong>?
+          Please enter a reason to record this deletion in Reports.
+        </p>
+
+        <div class="delete-reason-field">
+          <label for="deleteLccReason">Reason for Deletion <span>*</span></label>
+          <textarea
+            id="deleteLccReason"
+            rows="3"
+            [(ngModel)]="deleteReason"
+            (ngModelChange)="deleteReasonError = ''"
+            placeholder="Enter the reason for deleting this LCC record..."
+          ></textarea>
+          <div class="delete-reason-error" *ngIf="deleteReasonError">
+            {{ deleteReasonError }}
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button
+          type="button"
+          class="cancel-btn"
+          (click)="cancelDeleteTransfer()"
+          [disabled]="deletingTransfer"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn-danger-confirm"
+          (click)="confirmDeleteTransfer()"
+          [disabled]="deletingTransfer || !deleteReason.trim()"
+        >
+          {{ deletingTransfer ? 'Deleting...' : 'Delete Record' }}
+        </button>
+      </div>
+    </section>
+  </div>
+
+</div>
